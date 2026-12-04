@@ -1,0 +1,5 @@
+[core]
+    remote = azure-storage
+['remote "azure-storage"']
+    url = azure://dvc-data/spam-detection
+    account_name = spammlopsstorage
