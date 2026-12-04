@@ -223,7 +223,13 @@ __marimo__/
 .streamlit/secrets.toml
 
 .venv/
-data/
-models/
+# Ignore les données réelles
+data/**
+
+# Réinclure les dossiers pour permettre à Git de parcourir leur contenu
+!data/**/
+
+# Suivre les fichiers de métadonnées DVC
+!data/**/*.dvc
 mlruns/
 .ipynb_checkpoints/

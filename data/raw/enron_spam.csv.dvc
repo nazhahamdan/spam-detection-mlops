@@ -1,0 +1,5 @@
+outs:
+- md5: 838c3a44b4f4d541cb6983a65438a577
+  size: 102679900
+  hash: md5
+  path: enron_spam.csv
