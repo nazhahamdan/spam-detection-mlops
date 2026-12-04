@@ -269,9 +269,6 @@ This project emphasizes several important MLOps practices:
 
 **Nazha Hamdan**  
 Software Engineering Student – ENSIAS
+
 **Mayssa Zennou**  
 Software Engineering Student – ENSIAS
-
-
-
-- GitHub: [nazhahamdan](https://github.com/nazhahamdan)
