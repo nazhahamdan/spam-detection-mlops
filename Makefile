@@ -1,18 +1,21 @@
-# Pipeline du projet. Usage : make <cible>   (venv actif)
+# Pipeline du projet. Usage : make <cible>
 #   make              -> execute tout ce qui est necessaire
 #   make validate     -> ingestion + validation
 #   make test         -> tests unitaires + scenarios de validation
 #   make -B           -> force la re-execution de toutes les etapes
 
-PYTHON ?= python
+PYTHON ?= uv run --locked python
 
 RAW       = data/raw/enron_spam.csv
 VALIDATED = data/validated/enron_spam.csv
 TRAIN     = data/processed/train.csv
 
-.PHONY: all ingest validate preprocess test clean
+.PHONY: all install ingest validate preprocess test clean
 
 all: $(TRAIN)
+
+install:
+	uv sync --locked
 
 ingest: $(RAW)
 validate: $(VALIDATED)
