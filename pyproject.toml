@@ -1,0 +1,33 @@
+[project]
+name = "spam-detection-mlops"
+version = "0.1.0"
+requires-python = ">=3.12, <3.13"
+dependencies = [
+    "celery==5.7.0",
+    "datasets==5.2.0",
+    "dvc==3.67.1",
+    "dvc-azure==3.1.1",
+    "httpx==0.29.0",
+    "huggingface-hub==2.5.0",
+    "hydra-core==1.3.8",
+    "joblib==1.6.0",
+    "mlflow>=3.18.0",
+    "numpy==2.5.5",
+    "omegaconf==2.3.1",
+    "pandas==3.1.2",
+    "pyarrow==26.0.1",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "python-dotenv==1.2.4",
+    "pyyaml==6.0.4",
+    "requests==2.34.2",
+    "scikit-learn==1.9.1",
+    "scipy==1.18.1",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel==7.4.0",
+    "jupyterlab==4.6.7",
+    "pytest==9.2.0",
+]

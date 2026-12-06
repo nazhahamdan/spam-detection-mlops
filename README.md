@@ -101,10 +101,30 @@ The Spam distribution is approximately 48% in both sets.
 | Scikit-learn | Preprocessing and machine learning |
 | Pytest | Automated testing |
 | GNU Make | Pipeline automation |
-| MLflow | Experiment tracking (planned) |
+| MLflow | Experiment tracking (dependency added; integration planned) |
 | FastAPI | Model API (planned) |
 | Docker | Containerization (planned) |
 | Git & GitHub | Version control |
+
+## Installation and environment
+
+This project uses [uv](https://docs.astral.sh/uv/) to manage Python and project dependencies. The Python version is pinned in `.python-version`, and `uv.lock` records the resolved dependency versions.
+
+Install the project environment on a fresh clone:
+
+```bash
+uv sync --locked
+```
+
+Run commands through the locked project environment:
+
+```bash
+uv run pytest
+make test
+make
+```
+
+`make install` runs `uv sync --locked`. The Makefile runs Python commands through `uv run --locked`, so it does not depend on an activated virtual environment. When changing dependencies, use `uv add` or `uv add --dev` and commit the updated `pyproject.toml` and `uv.lock` together.
 
 ## Project Structure
 
