@@ -1,0 +1,25 @@
+# Configuration de l'entrainement (aucun parametre experimental en dur dans train.py)
+seed: 42                    # graine du modele (le split est fixe dans preprocessing.py)
+decision_threshold: 0.50    # seuil de reference : probabilite de spam >= seuil -> spam
+
+data:
+  train_path: data/processed/train.csv
+  test_path: data/processed/test.csv
+
+features:
+  text_column: text
+  numeric_columns: [nb_urls]
+  tfidf:
+    max_features: 20000
+    ngram_range: [1, 2]
+    min_df: 3
+    sublinear_tf: true
+
+mlflow:
+  tracking_uri: http://127.0.0.1:5000
+  experiment_name: spam-detection
+
+model:
+  type: logistic_regression
+  C: 1.0
+  max_iter: 1000

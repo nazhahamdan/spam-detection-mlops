@@ -1,42 +1,92 @@
-# Pipeline du projet. Usage : make <cible>
-#   make              -> execute tout ce qui est necessaire
-#   make validate     -> ingestion + validation
-#   make test         -> tests unitaires + scenarios de validation
-#   make -B           -> force la re-execution de toutes les etapes
+# Pipeline du projet : make <cible>
+#   make              Exécute tout le pipeline, entraînement compris
+#   make validate        Ingère puis valide les données
+#   make train           Entraîne le modèle si nécessaire (serveur MLflow requis)
+#   make retrain         Force un nouvel entraînement (nouveau run MLflow)
+#   make mlflow-server   Lance le serveur MLflow (terminal dédié)
+#   make server-check    Vérifie que le serveur MLflow répond
+#   make test            Lance les tests et les scénarios de validation
+#   make clean           Supprime les sorties recalculables (données, modèle, rapports)
+#   make -B              Force la réexécution de toutes les étapes (retélécharge aussi)
+#
+# train.py refuse de tourner si src/, configs/ ou data/ ont des changements non
+# commités. Pour tester quand même : make train TRAIN_ARGS=--allow-dirty
 
-PYTHON ?= uv run --locked python
+PYTHON     ?= uv run --locked python
+TRAIN_ARGS ?=
 
 RAW       = data/raw/enron_spam.csv
 VALIDATED = data/validated/enron_spam.csv
 TRAIN     = data/processed/train.csv
+MODEL     = models/model.joblib
+# Autres sorties de train.py, produites en même temps que MODEL
+EVIDENCE  = models/run_manifest.json reports/metrics.json reports/confusion_matrix.json reports/baseline_metrics.json reports/class_distribution.json
 
-.PHONY: all install ingest validate preprocess test clean
+# Doit correspondre à mlflow.tracking_uri dans configs/train.yaml
+MLFLOW_HOST = 127.0.0.1
+MLFLOW_PORT = 5000
+MLFLOW_URL  = http://$(MLFLOW_HOST):$(MLFLOW_PORT)
 
-all: $(TRAIN)
+# Si une commande échoue, make supprime la cible partiellement écrite
+# (sinon un fichier incomplet serait considéré comme à jour au prochain make)
+.DELETE_ON_ERROR:
+
+.PHONY: all install ingest validate preprocess train retrain mlflow-server server-check test clean
+
+# Données
+
+all: $(MODEL)
 
 install:
 	uv sync --locked
 
 ingest: $(RAW)
+
 validate: $(VALIDATED)
+
 preprocess: $(TRAIN)
 
-# Etape 1 : ingestion (telechargement, une seule fois)
+# Étape 1 : ingestion (téléchargement effectué une seule fois)
 $(RAW): src/ingestion.py
 	$(PYTHON) src/ingestion.py
 
-# Etape 2 : validation (si elle echoue, make s'arrete)
+# Étape 2 : validation (make s'arrête en cas d'échec)
 $(VALIDATED): $(RAW) src/validation.py
 	$(PYTHON) src/validation.py $(RAW)
 
-# Etape 3 : pretraitement (produit aussi data/processed/test.csv)
+# Étape 3 : prétraitement (crée aussi data/processed/test.csv)
 $(TRAIN): $(VALIDATED) src/preprocessing.py src/text_cleaning.py
 	$(PYTHON) src/preprocessing.py $(VALIDATED)
+
+# Entraînement et suivi MLflow
+
+train: $(MODEL)
+
+# Relance l'entraînement si les données, le code ou la configuration changent
+# (produit aussi $(EVIDENCE))
+$(MODEL): $(TRAIN) src/train.py configs/train.yaml
+	$(PYTHON) src/train.py $(TRAIN_ARGS)
+
+# Entraîne même si le modèle est à jour : -W fait croire à make que train.py
+# vient d'être modifié, sans refaire l'ingestion ni le prétraitement
+retrain:
+	$(MAKE) -W src/train.py $(MODEL)
+
+# Serveur MLflow (à lancer dans un terminal dédié)
+mlflow-server:
+	$(PYTHON) -m mlflow server --backend-store-uri sqlite:///mlflow.db --default-artifact-root ./mlartifacts --host $(MLFLOW_HOST) --port $(MLFLOW_PORT)
+
+# Vérifie que le serveur MLflow répond
+server-check:
+	$(PYTHON) -c "import urllib.request as u; print(u.urlopen('$(MLFLOW_URL)/health', timeout=3).read().decode())"
+
+# Vérifications (tests/test_train.py est inclus, il n'a pas besoin du serveur MLflow)
 
 test:
 	$(PYTHON) -m pytest tests -v
 	$(PYTHON) tests/check_validation.py
 
-# Supprime les sorties recalculables (garde data/raw, long a telecharger)
+# Supprime les sorties recalculables : données validées/traitées, modèle, rapports.
+# Conserve data/raw (téléchargement long) ainsi que mlflow.db et mlartifacts (historique des runs).
 clean:
-	$(PYTHON) -c "import shutil; [shutil.rmtree(p, ignore_errors=True) for p in ('data/validated', 'data/processed')]"
+	$(PYTHON) -c "import pathlib, shutil; [shutil.rmtree(p, ignore_errors=True) for p in ('data/validated', 'data/processed')]; [pathlib.Path(p).unlink(missing_ok=True) for p in '$(MODEL) $(EVIDENCE)'.split()]"

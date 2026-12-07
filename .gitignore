@@ -233,3 +233,9 @@ data/**
 !data/**/*.dvc
 mlruns/
 .ipynb_checkpoints/
+
+# MLflow local
+mlflow.db
+mlartifacts/
+models/
+reports/*.json
