@@ -214,22 +214,15 @@ Main operations:
 
 ### 5. Automated Testing
 
-Tests are implemented using Pytest.
+Tests are implemented using Pytest and a standalone validation scenario script.
 
 The test suite covers:
 
-- Text cleaning behavior.
-- URL detection and replacement.
-- Missing and invalid data.
-- Duplicate records.
-- Dataset splitting.
-- Stratification.
-- Reproducibility.
-- Edge cases.
-
-**Current test results:**
-- 56 unit tests passed.
-- 15 validation scenarios checked.
+- Text cleaning, URL detection and edge cases.
+- Missing or invalid data, duplicate records, and label conflicts.
+- Dataset splitting, stratification, and reproducibility.
+- Training pipeline behavior, evaluation metrics, and train-only fitting.
+- Synthetic validation scenarios that check both accepted and rejected datasets.
 
 ### 6. Pipeline Automation
 
@@ -239,11 +232,17 @@ Available commands:
 
 | Command | Description |
 |---|---|
-| `make ingest` | Run data ingestion |
-| `make validate` | Run data validation |
-| `make preprocess` | Run data preprocessing |
-| `make test` | Execute automated tests |
-| `make all` | Execute the pipeline dependencies |
+| `make install` | Install locked project dependencies |
+| `make ingest` | Download the raw dataset if needed |
+| `make validate` | Validate the raw dataset |
+| `make preprocess` | Clean the data and create train/test splits |
+| `make train` | Run the pipeline and train the model when needed (MLflow server required) |
+| `make retrain` | Force a new training run (MLflow server required) |
+| `make mlflow-server` | Start the local MLflow tracking server |
+| `make server-check` | Check whether the MLflow server is reachable |
+| `make test` | Run Pytest and validation scenarios |
+| `make clean` | Remove processed data, model, and report outputs |
+| `make` / `make all` | Run the pipeline through model training (MLflow server required) |
 
 Run the complete test suite:
 
@@ -257,6 +256,32 @@ Run preprocessing:
 make preprocess
 ```
 
+### 7. Model Training and MLflow Tracking
+
+Install the dependencies with `make install`, then start the MLflow server in a
+dedicated terminal:
+
+```bash
+make mlflow-server
+```
+
+In another terminal, start training. Make prepares the data if needed, trains
+the model, and logs metrics and artifacts to MLflow:
+
+```bash
+make train
+```
+
+To create a new run even if the model is already up to date:
+
+```bash
+make retrain
+```
+
+By default, training requires code, configuration, and data changes to be
+committed. During development, use `make train TRAIN_ARGS=--allow-dirty` to run
+with local changes.
+
 Preview commands without executing them:
 
 ```bash
@@ -265,12 +290,6 @@ make -n
 
 ## Next Steps
 
-The following components are planned:
-
-- **Feature Engineering:** Combine TF-IDF text features with numerical features such as URL counts.
-- **Model Training:** Train a Logistic Regression classifier using a Scikit-learn Pipeline.
-- **Model Evaluation:** Evaluate performance using accuracy, precision, recall, F1-score, and a confusion matrix.
-- **Experiment Tracking:** Integrate MLflow to track parameters, metrics, and model artifacts.
 - **API Development:** Build a FastAPI service for email classification.
 - **Containerization:** Package the application using Docker.
 
