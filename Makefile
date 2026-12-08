@@ -1,5 +1,5 @@
 # Pipeline du projet : make <cible>
-#   make              Exécute tout le pipeline, entraînement compris
+#   make                 Exécute tout le pipeline, entraînement compris
 #   make validate        Ingère puis valide les données
 #   make train           Entraîne le modèle si nécessaire (serveur MLflow requis)
 #   make retrain         Force un nouvel entraînement (nouveau run MLflow)
@@ -8,6 +8,8 @@
 #   make test            Lance les tests et les scénarios de validation
 #   make clean           Supprime les sorties recalculables (données, modèle, rapports)
 #   make -B              Force la réexécution de toutes les étapes (retélécharge aussi)
+#   make gate            Decision sur le modele courant (code de sortie != 0 si REJECT)
+#   make gate-scenarios  Rejoue un scenario ACCEPT puis un scenario REJECT (seuil precision 0.99)
 #
 # train.py refuse de tourner si src/, configs/ ou data/ ont des changements non
 # commités. Pour tester quand même : make train TRAIN_ARGS=--allow-dirty
@@ -31,11 +33,11 @@ MLFLOW_URL  = http://$(MLFLOW_HOST):$(MLFLOW_PORT)
 # (sinon un fichier incomplet serait considéré comme à jour au prochain make)
 .DELETE_ON_ERROR:
 
-.PHONY: all install ingest validate preprocess train retrain mlflow-server server-check test clean
+.PHONY: all install ingest validate preprocess train retrain mlflow-server server-check test clean gate gate-scenarios
 
 # Données
 
-all: $(MODEL)
+all: gate
 
 install:
 	uv sync --locked
@@ -80,8 +82,16 @@ mlflow-server:
 server-check:
 	$(PYTHON) -c "import urllib.request as u; print(u.urlopen('$(MLFLOW_URL)/health', timeout=3).read().decode())"
 
-# Vérifications (tests/test_train.py est inclus, il n'a pas besoin du serveur MLflow)
+# gate est .PHONY : sinon, avec .DELETE_ON_ERROR, un REJECT (code de sortie 1) supprimerait reports/quality_gate_decision.json, qui doit rester lisible pour expliquer le rejet.
+gate: $(MODEL)
+	$(PYTHON) src/quality_gate.py
+ 
+gate-scenarios: $(MODEL)
+	$(PYTHON) src/quality_gate.py --output reports/scenarios/accept/quality_gate_decision.json
+	$(PYTHON) src/quality_gate.py --set min_precision=0.99 --output reports/scenarios/reject/quality_gate_decision.json; echo "code de sortie du scenario REJECT : $$?"
 
+
+# Vérifications (tests/test_train.py est inclus, il n'a pas besoin du serveur MLflow)
 test:
 	$(PYTHON) -m pytest tests -v
 	$(PYTHON) tests/check_validation.py
