@@ -1,0 +1,83 @@
+{
+  "decision": "ACCEPT",
+  "run_id": "098a4c22254849898fb20b678b2ce496",
+  "git_commit": "57ca22c72288a8484d3224315d92776c342685a5",
+  "policy": {
+    "min_precision": 0.95,
+    "min_recall": 0.97,
+    "min_f1": 0.96,
+    "max_f1_drop": 0.01,
+    "max_recall_drop": 0.01,
+    "min_accuracy_gain_over_majority": 0.1,
+    "require_clean_git": true
+  },
+  "checks": [
+    {
+      "name": "precision_min",
+      "passed": true,
+      "observed": 0.9757679180887372,
+      "threshold": 0.95,
+      "rule": "precision >= min_precision"
+    },
+    {
+      "name": "recall_min",
+      "passed": true,
+      "observed": 0.9937434827945777,
+      "threshold": 0.97,
+      "rule": "recall >= min_recall"
+    },
+    {
+      "name": "f1_min",
+      "passed": true,
+      "observed": 0.984673669708972,
+      "threshold": 0.96,
+      "rule": "f1 >= min_f1"
+    },
+    {
+      "name": "f1_vs_reference",
+      "passed": true,
+      "observed": 0.984673669708972,
+      "threshold": 0.974673669708972,
+      "rule": "f1 >= f1 de reference - max_f1_drop"
+    },
+    {
+      "name": "recall_vs_reference",
+      "passed": true,
+      "observed": 0.9937434827945777,
+      "threshold": 0.9837434827945777,
+      "rule": "recall >= recall de reference - max_recall_drop"
+    },
+    {
+      "name": "beats_majority_baseline",
+      "passed": true,
+      "observed": 0.4650542118432027,
+      "threshold": 0.1,
+      "rule": "accuracy - accuracy(toujours ham) >= min_accuracy_gain_over_majority"
+    },
+    {
+      "name": "manifest_metrics_match",
+      "passed": true,
+      "observed": {
+        "accuracy": 0.9851542952460384,
+        "precision": 0.9757679180887372,
+        "recall": 0.9937434827945777,
+        "f1": 0.984673669708972
+      },
+      "threshold": {
+        "accuracy": 0.9851542952460384,
+        "precision": 0.9757679180887372,
+        "recall": 0.9937434827945777,
+        "f1": 0.984673669708972
+      },
+      "rule": "metriques du manifeste identiques a reports/metrics.json"
+    },
+    {
+      "name": "git_clean",
+      "passed": true,
+      "observed": false,
+      "threshold": false,
+      "rule": "manifeste: git_dirty == false"
+    }
+  ],
+  "reasons": []
+}
