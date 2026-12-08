@@ -337,8 +337,8 @@ in `configs/quality_gate.yaml` when the project requirements change.
 
 ## Next Steps
 
-- **API Development:** Build a FastAPI service for email classification.
-- **Containerization:** Package the application using Docker.
+- **API Development, Containerization & CI:** Build a FastAPI service for email classification, package it in a non-root Docker image with a healthcheck; and add a GitHub Actions workflow.
+- **Model Registry and promotion:** Use MLflow Registry `challenger` and `champion` aliases, implement model promotion and rollback, and produce a `release_manifest.json` for each release.
 
 ## Key MLOps Principles
 
