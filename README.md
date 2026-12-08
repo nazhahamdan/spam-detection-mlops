@@ -49,6 +49,9 @@ Model Evaluation
 MLflow Experiment Tracking
     |
     v
+Quality Gate (ACCEPT / REJECT)
+    |
+    v
 FastAPI
     |
     v
@@ -101,7 +104,7 @@ The Spam distribution is approximately 48% in both sets.
 | Scikit-learn | Preprocessing and machine learning |
 | Pytest | Automated testing |
 | GNU Make | Pipeline automation |
-| MLflow | Experiment tracking (dependency added; integration planned) |
+| MLflow | Experiment tracking |
 | FastAPI | Model API (planned) |
 | Docker | Containerization (planned) |
 | Git & GitHub | Version control |
@@ -242,7 +245,9 @@ Available commands:
 | `make server-check` | Check whether the MLflow server is reachable |
 | `make test` | Run Pytest and validation scenarios |
 | `make clean` | Remove processed data, model, and report outputs |
-| `make` / `make all` | Run the pipeline through model training (MLflow server required) |
+| `make gate` | Evaluate the current model and return ACCEPT or REJECT |
+| `make gate-scenarios` | Write example ACCEPT and REJECT decisions to `reports/scenarios/` |
+| `make` / `make all` | Build the model if needed, then run the quality gate |
 
 Run the complete test suite:
 
@@ -254,6 +259,12 @@ Run preprocessing:
 
 ```bash
 make preprocess
+```
+
+Preview commands without executing them:
+
+```bash
+make -n
 ```
 
 ### 7. Model Training and MLflow Tracking
@@ -282,11 +293,47 @@ By default, training requires code, configuration, and data changes to be
 committed. During development, use `make train TRAIN_ARGS=--allow-dirty` to run
 with local changes.
 
-Preview commands without executing them:
+### 8. Quality Gate
+
+The quality gate evaluates the outputs of the current training run. It does not
+retrain the model. Its thresholds are stored in `configs/quality_gate.yaml`,
+and `quality_gates/baseline_metrics.json` records the reference run, its Git
+commit, and its metrics. The gate writes a detailed decision, including every
+check and any rejection reasons, to `reports/quality_gate_decision.json`.
+
+Run the gate for the current model:
 
 ```bash
-make -n
+make gate
 ```
+
+Run both example scenarios and inspect their decision files:
+
+```bash
+make gate-scenarios
+cat reports/scenarios/accept/quality_gate_decision.json
+cat reports/scenarios/reject/quality_gate_decision.json
+```
+
+The scenario command overrides `min_precision` to `0.99` for the REJECT case;
+the normal policy file is not changed. The gate exits with status `0` for
+ACCEPT, `1` for REJECT, and `2` when an input is missing or invalid. A REJECT
+still leaves its decision JSON available for review. The default `make` target
+depends on `gate`, so it builds the model if needed and then checks it.
+
+The policy checks minimum precision (`0.95`), recall (`0.97`), and F1 (`0.96`),
+limits F1 and recall regression against the reference to one percentage point,
+requires at least a ten percentage point accuracy gain over the always-Ham
+baseline, verifies that manifest metrics match `reports/metrics.json`, and
+requires the model to have been trained with a clean Git working tree.
+
+The precision threshold is deliberately strict because classifying a
+legitimate Ham email as Spam can hide an important message from its recipient.
+The recall threshold limits missed spam, while F1 checks their combined
+performance. The reference comparisons catch regressions from the recorded
+run; the majority baseline ensures the model provides a useful improvement over
+a trivial classifier. These thresholds are policy choices and can be adjusted
+in `configs/quality_gate.yaml` when the project requirements change.
 
 ## Next Steps
 
