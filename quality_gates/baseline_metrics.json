@@ -1,0 +1,11 @@
+{
+  "source": "run MLflow 098a4c22254849898fb20b678b2ce496 (run propre, TF-IDF + LogReg C=1.0)",
+  "git_commit": "57ca22c72288a8484d3224315d92776c342685a5",
+  "decision_threshold": 0.5,
+  "metrics": {
+    "accuracy": 0.9851542952460384,
+    "precision": 0.9757679180887372,
+    "recall": 0.9937434827945777,
+    "f1": 0.984673669708972
+  }
+}

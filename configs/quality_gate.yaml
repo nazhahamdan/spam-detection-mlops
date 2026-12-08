@@ -1,0 +1,12 @@
+# Politique de qualite : seuils du quality gate (aucun seuil metier dans le code Python).
+# Contexte : filtre anti-spam. Un ham classé spam (faux positif) fait perdre un mail
+
+min_precision: 0.95                  # au plus ~5 % des alertes spam sont de faux positifs
+min_recall: 0.97                     # au moins 97 % des spams doivent etre detectes
+min_f1: 0.96                         # compromis global precision/recall, règle qui n'échoue jamais seule
+
+max_f1_drop: 0.01                    # tolerance de regression du F1 vs run de reference
+max_recall_drop: 0.01                # tolerance de regression du recall vs run de reference
+min_accuracy_gain_over_majority: 0.10  # le modele doit battre "toujours ham" d'au moins 10 points
+
+require_clean_git: true              # refuse un modele entraine avec du code non commite
