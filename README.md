@@ -327,8 +327,9 @@ requires at least a ten percentage point accuracy gain over the always-Ham
 baseline, verifies that manifest metrics match `reports/metrics.json`, and
 requires the model to have been trained with a clean Git working tree.
 
-The precision threshold is deliberately strict because classifying a
-legitimate Ham email as Spam can hide an important message from its recipient.
+Precision is the primary metric because a false positive can hide an important
+message from its recipient; both thresholds are set about 2.5 percentage points
+below the reference run.
 The recall threshold limits missed spam, while F1 checks their combined
 performance. The reference comparisons catch regressions from the recorded
 run; the majority baseline ensures the model provides a useful improvement over
