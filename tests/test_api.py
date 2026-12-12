@@ -60,6 +60,14 @@ def test_health_503_when_model_missing(tmp_path):
         assert c.post("/predict", json=SPAM).status_code == 503
 
 
+def test_load_failure_is_logged(tmp_path, caplog):
+    with caplog.at_level("ERROR", logger="uvicorn.error"), TestClient(
+        create_app(local_config(tmp_path))
+    ):
+        pass
+    assert any("Chargement du modele impossible" in r.message for r in caplog.records)
+
+
 def test_model_info_exposes_identity(client):
     info = client.get("/model-info").json()
     for key in ("model_name", "alias", "version", "run_id", "model_sha256", "quality_gate"):

@@ -12,6 +12,7 @@ Endpoints (aussi disponibles sous /v1) :
 
 import hashlib
 import json
+import logging
 import os
 import sys
 import time
@@ -32,6 +33,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from text_cleaning import clean_text  # noqa: E402  (meme nettoyage qu'a l'entrainement)
 
+logger = logging.getLogger("uvicorn.error")
 DEFAULT_CONFIG = ROOT / "configs" / "service.yaml"
 MAX_INPUT_CHARS = 50_000
 LATENCY_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0)
@@ -189,8 +191,13 @@ class ModelState:
             loader = load_local if config["source"] == "local" else load_from_registry
             self.model, self.manifest, self.identity = loader(config)
             self.error = None
+            logger.info(
+                "Modele charge : %s version %s (source %s)",
+                self.identity["model_name"], self.identity["version"], self.identity["source"],
+            )
         except Exception as exc:  # le service demarre quand meme : /health renverra 503
             self.model, self.error = None, f"{type(exc).__name__}: {exc}"
+            logger.error("Chargement du modele impossible (/health renverra 503) : %s", self.error)
 
 
 # ---------------------------------------------------------------------------
