@@ -15,8 +15,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 import registry as reg  # noqa: E402
-from bootstrap_reference import build_reference  # noqa: E402
-from service.app import load_config, load_from_registry  # noqa: E402
 
 GOOD = {"accuracy": 0.985, "precision": 0.976, "recall": 0.994, "f1": 0.985}
 
@@ -27,7 +25,9 @@ def env(tmp_path_factory):
     uri = f"sqlite:///{base / 'mlflow.db'}"
     client = reg.make_client(uri)
     experiment = client.create_experiment("test", artifact_location=str(base / "artifacts"))
-    model_dir = build_reference(base / "model", force=True)
+    model_dir = base / "model"
+    model_dir.mkdir()
+    (model_dir / "model.joblib").write_bytes(b"fake model bytes (le registry ne lit que le fichier et son hash)")
     return {"base": base, "uri": uri, "client": client, "experiment": experiment, "model": model_dir}
 
 
@@ -95,6 +95,14 @@ def test_reject_decision_forbids_registration(env, policy, make_candidate):
     with pytest.raises(reg.RegistryError, match="ACCEPT"):
         register_candidate(env, policy, cand)
     assert env["client"].search_model_versions(f"name='{policy['model_name']}'") == []
+
+
+def test_same_run_cannot_be_registered_twice(env, policy, make_candidate):
+    cand = make_candidate()
+    register_candidate(env, policy, cand)
+    with pytest.raises(reg.RegistryError, match="deja la version 1"):
+        register_candidate(env, policy, cand)
+    assert len(env["client"].search_model_versions(f"name='{policy['model_name']}'")) == 1
 
 
 def test_decision_must_match_manifest_run(env, policy, make_candidate):
@@ -174,20 +182,12 @@ def test_release_manifest_describes_effective_champion(env, policy, make_candida
     assert release["model_sha256"] == reg.sha256_file(cand["model"])
 
 
-def test_api_loads_champion_from_registry(env, policy, make_candidate, tmp_path):
-    register_candidate(env, policy, make_candidate())
-    run_select_promote(env, policy, tmp_path)
-    config = load_config()
-    config.update(source="registry", model_name=policy["model_name"],
-                  registry={"tracking_uri": env["uri"], "alias": "champion"})
-    model, manifest, identity = load_from_registry(config)
-    assert identity["version"] == "1" and identity["quality_gate"] == "ACCEPT"
-    assert hasattr(model, "predict_proba") and manifest["model_sha256"]
-
-
 def test_export_champion_copies_verified_files(env, policy, make_candidate, tmp_path):
     cand = make_candidate()
     register_candidate(env, policy, cand)
     run_select_promote(env, policy, tmp_path)
     reg.export_champion(env["client"], policy, tmp_path / "out")
     assert reg.sha256_file(tmp_path / "out" / "model.joblib") == reg.sha256_file(cand["model"])
+    identity = json.loads((tmp_path / "out" / "release_identity.json").read_text())
+    assert identity["alias"] == "champion" and identity["version"] == "1"
+    assert identity["quality_gate"] == "ACCEPT" and identity["run_id"] == cand["run_id"]

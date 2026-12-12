@@ -101,6 +101,11 @@ def register(client, policy, decision_path, manifest_path, model_path, out_path)
         client.create_registered_model(name)
 
     run_id = manifest["run_id"]
+    for existing in client.search_model_versions(f"name='{name}'"):
+        if existing.run_id == run_id:
+            raise RegistryError(
+                f"enregistrement refuse : le run {run_id} est deja la version {existing.version}"
+            )
     tags = {
         "run_id": run_id,
         "quality_gate": "ACCEPT",
@@ -279,6 +284,18 @@ def export_champion(client, policy, dest_dir):
     expected = (champion.tags or {}).get("model_sha256")
     if expected and expected != sha256_file(dest_dir / "model.joblib"):
         raise RegistryError("l'export ne correspond pas au hash enregistre")
+    # Identite du Registry, lue par l'API (et donc par l'image Docker) via /model-info
+    write_json(
+        dest_dir / "release_identity.json",
+        {
+            "model_name": policy["model_name"],
+            "alias": policy["aliases"]["champion"],
+            "version": str(champion.version),
+            "run_id": champion.run_id,
+            "quality_gate": (champion.tags or {}).get("quality_gate"),
+            "model_sha256": expected,
+        },
+    )
     return {"version": str(champion.version), "dest": str(dest_dir)}
 
 
