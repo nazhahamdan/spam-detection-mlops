@@ -10,6 +10,16 @@
 #   make -B              Force la réexécution de toutes les étapes (retélécharge aussi)
 #   make gate            Decision sur le modele courant (code de sortie != 0 si REJECT)
 #   make gate-scenarios  Rejoue un scenario ACCEPT puis un scenario REJECT (seuil precision 0.99)
+#   make register            Enregistre le modele ACCEPT -> alias challenger (serveur MLflow requis)
+#   make select              Eligibilite puis classement du challenger vs champion
+#   make promote             Applique la decision (PROMOTE / KEEP_CHAMPION) + release_manifest.json
+#   make rollback TO=<n>     Reaffecte l'alias champion a la version n (differente du champion)
+#   make release             Reecrit reports/release_manifest.json avec l'image $(IMAGE)
+#   make api                 Lance l'API en local (sert models:/spam-detection@champion)
+#   make openapi             Regenere contracts/openapi.json (a commiter avec toute modif d'API)
+#   make bootstrap-reference Modele synthetique de secours (CI) dans release/champion/
+#   make docker-build / docker-run / docker-smoke
+#   make lint                ruff
 #
 # train.py refuse de tourner si src/, configs/ ou data/ ont des changements non
 # commités. Pour tester quand même : make train TRAIN_ARGS=--allow-dirty
@@ -33,7 +43,14 @@ MLFLOW_URL  = http://$(MLFLOW_HOST):$(MLFLOW_PORT)
 # (sinon un fichier incomplet serait considéré comme à jour au prochain make)
 .DELETE_ON_ERROR:
 
-.PHONY: all install ingest validate preprocess train retrain mlflow-server server-check test clean gate gate-scenarios
+IMAGE     ?= spam-detection-api:dev
+CONTAINER ?= spam-api-smoke
+ 
+.PHONY: register select promote rollback release api openapi bootstrap-reference lint \
+        docker-build docker-run docker-smoke
+
+.PHONY: all install ingest validate preprocess train retrain mlflow-server server-check test clean gate gate-scenarios \
+	register select promote rollback release api openapi bootstrap-reference lint docker-build docker-run docker-smoke
 
 # Données
 
@@ -95,6 +112,51 @@ gate-scenarios: $(MODEL)
 test:
 	$(PYTHON) -m pytest tests -v
 	$(PYTHON) tests/check_validation.py
+
+
+register:
+	$(PYTHON) src/registry.py register
+ 
+select:
+	$(PYTHON) src/registry.py select
+ 
+promote:
+	$(PYTHON) src/registry.py promote
+ 
+rollback:
+	$(PYTHON) src/registry.py rollback --to $(TO)
+ 
+release:
+	$(PYTHON) src/registry.py release --image $(IMAGE)
+ 
+
+api:
+	$(PYTHON) -m uvicorn --app-dir src service.app:app --port 8000
+ 
+openapi:
+	$(PYTHON) src/service/export_openapi.py
+ 
+bootstrap-reference:
+	$(PYTHON) src/bootstrap_reference.py
+ 
+lint:
+	$(PYTHON) -m ruff check src tests
+ 
+# Le modele embarque dans l'image est le champion exporte du Registry
+release/champion/model.joblib:
+	$(PYTHON) src/registry.py export
+ 
+docker-build: release/champion/model.joblib
+	docker build --build-arg UV_VERSION=$$(uv --version | cut -d' ' -f2) -t $(IMAGE) .
+ 
+docker-run:
+	docker run --rm -p 8000:8000 --name $(CONTAINER) $(IMAGE)
+ 
+# Supprime le conteneur meme en cas d'echec du smoke test
+docker-smoke:
+	-docker rm -f $(CONTAINER) >/dev/null 2>&1
+	docker run -d --name $(CONTAINER) -p 8000:8000 $(IMAGE)
+	$(PYTHON) src/smoke_test.py --url http://127.0.0.1:8000 --wait 60; status=$$?; docker logs $(CONTAINER) | tail -5; docker rm -f $(CONTAINER) >/dev/null; exit $$status
 
 # Supprime les sorties recalculables : données validées/traitées, modèle, rapports.
 # Conserve data/raw (téléchargement long) ainsi que mlflow.db et mlartifacts (historique des runs).

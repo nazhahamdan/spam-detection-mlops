@@ -239,3 +239,6 @@ mlflow.db
 mlartifacts/
 models/
 reports/*.json
+
+# Export du champion embarque dans l image Docker
+release/
