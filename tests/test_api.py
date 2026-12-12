@@ -75,6 +75,20 @@ def test_model_info_exposes_identity(client):
     assert info["reference"] is True
 
 
+def test_exported_champion_identity_is_exposed(model_dir, tmp_path):
+    export = tmp_path / "export"
+    export.mkdir()
+    for name in ("model.joblib", "run_manifest.json"):
+        (export / name).write_bytes((Path(model_dir) / name).read_bytes())
+    (export / "release_identity.json").write_text(json.dumps(
+        {"model_name": "spam-detection", "alias": "champion", "version": "7", "quality_gate": "ACCEPT"}
+    ))
+    with TestClient(create_app(local_config(export))) as c:
+        info = c.get("/model-info").json()
+        assert (info["alias"], info["version"], info["quality_gate"]) == ("champion", "7", "ACCEPT")
+        assert c.post("/predict", json=SPAM).json()["version"] == "7"
+
+
 def test_predict_returns_prediction_and_identity(client):
     body = client.post("/predict", json=SPAM).json()
     assert body["prediction"] in (0, 1)

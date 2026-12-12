@@ -134,13 +134,24 @@ def load_local(config):
     expected = manifest.get("model_sha256")
     if expected and expected != sha256_file(model_path):
         raise RuntimeError("model.joblib ne correspond pas au hash du manifeste")
-    identity = {
-        "model_name": config["model_name"],
-        "alias": "local",
-        "version": str(manifest.get("run_id", "unknown"))[:12],
-        "source": "local",
-        "quality_gate": "non verifie (modele local)",
-    }
+    identity_path = model_path.parent / "release_identity.json"
+    if identity_path.exists():  # champion exporte par registry.py export
+        info = json.loads(identity_path.read_text())
+        identity = {
+            "model_name": info["model_name"],
+            "alias": info["alias"],
+            "version": str(info["version"]),
+            "source": "export",
+            "quality_gate": info.get("quality_gate") or "inconnu",
+        }
+    else:  # modele sans identite Registry (ex. modele de reference synthetique)
+        identity = {
+            "model_name": config["model_name"],
+            "alias": "local",
+            "version": str(manifest.get("run_id", "unknown"))[:12],
+            "source": "local",
+            "quality_gate": "non verifie (modele local)",
+        }
     return joblib.load(model_path), manifest, identity
 
 
