@@ -1,0 +1,15 @@
+# Configuration unique du service d'inference (aucune valeur en dur dans app.py)
+model_name: spam-detection
+
+# registry : charge models:/<model_name>@<alias> depuis MLflow (developpement local)
+# local    : charge un modele exporte dans release/champion (Docker, CI)
+# La variable d'environnement MODEL_SOURCE surcharge cette valeur.
+source: registry
+
+registry:
+  tracking_uri: http://127.0.0.1:5000   # a garder identique a configs/train.yaml
+  alias: champion
+
+local:
+  model_path: release/champion/model.joblib
+  manifest_path: release/champion/run_manifest.json

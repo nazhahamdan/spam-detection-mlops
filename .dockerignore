@@ -1,0 +1,21 @@
+# non inclus dans l'image : historique, environnements, donnees, bases MLflow, caches, secrets
+.git
+.github
+.venv
+.dvc
+.dvcignore
+.azure
+.env
+data
+notebooks
+tests
+models
+reports
+mlflow.db
+mlartifacts
+mlruns
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+*.zip

@@ -1,0 +1,22 @@
+# Politique de selection et de promotion (MLflow Registry). Aucun seuil dans le code.
+model_name: spam-detection
+
+aliases:
+  challenger: challenger   # dernier candidat ACCEPT enregistre
+  champion: champion       # version servie par l'API
+
+# Un candidat doit d'abord etre ELIGIBLE (memes planchers que le quality gate)
+eligibility:
+  min_precision: 0.95
+  min_recall: 0.97
+  min_f1: 0.96
+  require_quality_gate: true   # tag quality_gate == ACCEPT sur la version
+
+# Puis il est CLASSE sur cette metrique, face au champion actuel
+ranking_metric: f1
+
+# Il ne remplace le champion que s'il est assez meilleur (changer de champion a un cout)
+# anti-oscillation : evite de changer de champion pour un gain inferieur au bruit de mesure
+promotion:
+  minimum_f1_gain: 0.002       # le F1 doit gagner au moins 0.2 point
+  minimum_recall_gain: -0.01   # sans perdre plus d'1 point de recall

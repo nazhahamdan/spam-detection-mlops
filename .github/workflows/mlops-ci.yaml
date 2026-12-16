@@ -1,0 +1,67 @@
+name: mlops-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Meme version de uv qu'en local (make docker-build la lit avec `uv --version`) et dans l'image.
+  UV_VERSION: "0.12.18"
+
+jobs:
+  build-test-serve:
+    # Version de runner figee : `ubuntu-latest` change de systeme sans prevenir.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pas de setup-python : uv telecharge lui-meme le Python de .python-version (3.12.10).
+      - name: Install uv (pinned)
+        run: |
+          curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Sync locked dependencies
+        run: uv sync --locked
+
+      - name: Lint (ruff)
+        run: uv run --locked ruff check src tests
+
+      - name: Tests (JUnit report)
+        run: |
+          mkdir -p reports
+          uv run --locked python -m pytest tests -v --junitxml=reports/test_report.xml
+
+      # Pas de donnees ni de serveur MLflow en CI : modele synthetique de reference.
+      # Il prouve que l'API et l'image demarrent ; il n'est jamais promu.
+      - name: Bootstrap reference model (synthetic)
+        run: uv run --locked python src/bootstrap_reference.py
+
+      - name: Build Docker image
+        run: docker build --build-arg UV_VERSION="${UV_VERSION}" -t spam-api:ci .
+
+      - name: Start container
+        run: docker run -d --name spam-api -p 8000:8000 spam-api:ci
+
+      - name: HTTP smoke test
+        run: uv run --locked python src/smoke_test.py --url http://127.0.0.1:8000 --wait 60 --expect-source local
+
+      - name: Container logs
+        if: always()
+        run: docker logs spam-api || true
+
+      - name: Remove container
+        if: always()
+        run: docker rm -f spam-api || true
+
+      - name: Upload JUnit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-report
+          path: reports/test_report.xml
