@@ -105,9 +105,10 @@ The Spam distribution is approximately 48% in both sets.
 | Pytest | Automated testing |
 | GNU Make | Pipeline automation |
 | MLflow | Experiment tracking |
-| FastAPI | Model API (planned) |
-| Docker | Containerization (planned) |
+| FastAPI | Model inference API |
+| Docker | Containerized API deployment |
 | Git & GitHub | Version control |
+| GitHub Actions | Continuous integration |
 
 ## Installation and environment
 
@@ -160,7 +161,7 @@ spam-detection-mlops/
 └── README.md
 ```
 
-*The structure will evolve as the training, tracking, and deployment components are added.*
+The repository also contains model registry, API, Docker, and CI components; generated data and release artifacts are omitted from this overview.
 
 ## Implemented Components
 
@@ -247,6 +248,15 @@ Available commands:
 | `make clean` | Remove processed data, model, and report outputs |
 | `make gate` | Evaluate the current model and return ACCEPT or REJECT |
 | `make gate-scenarios` | Write example ACCEPT and REJECT decisions to `reports/scenarios/` |
+| `make register` | Register an ACCEPT model as the `challenger` in MLflow |
+| `make select` | Check challenger eligibility and compare it with the champion |
+| `make promote` | Apply the selection decision and update the `champion` alias when approved |
+| `make rollback TO=<n>` | Move the `champion` alias to a previous model version |
+| `make release` | Write `reports/release_manifest.json` for the selected image |
+| `make api` | Run the local API using the MLflow `champion` alias |
+| `make docker-build` | Export the champion and build the Docker image |
+| `make docker-smoke` | Start the image and check the HTTP endpoints |
+| `make lint` | Run Ruff on the source and tests |
 | `make` / `make all` | Build the model if needed, then run the quality gate |
 
 Run the complete test suite:
@@ -336,21 +346,52 @@ run; the majority baseline ensures the model provides a useful improvement over
 a trivial classifier. These thresholds are policy choices and can be adjusted
 in `configs/quality_gate.yaml` when the project requirements change.
 
-## Next Steps
+### 9. Model Registry and Releases
 
-- **API Development, Containerization & CI:** Build a FastAPI service for email classification, package it in a non-root Docker image with a healthcheck; and add a GitHub Actions workflow.
-- **Model Registry and promotion:** Use MLflow Registry `challenger` and `champion` aliases, implement model promotion and rollback, and produce a `release_manifest.json` for each release.
+The MLflow registry workflow uses the `challenger` and `champion` aliases. It requires the MLflow server to be running and a current model that passed the quality gate:
+
+```bash
+make register
+make select
+make promote
+```
+
+`register` requires an ACCEPT decision. `select` writes its eligibility and comparison result to `reports/model_selection.json`. `promote` applies that decision and writes a promotion result. A challenger is promoted only when it meets the configured policy. To move the champion alias to another registered version, run `make rollback TO=<version>`. Use `make release` to write `reports/release_manifest.json` for the current image.
+
+### 10. API and Docker
+
+The FastAPI service loads `models:/spam-detection@champion` from MLflow for local development. It exposes `/health`, `/model-info`, `/predict`, and `/metrics`, with equivalent versioned routes under `/v1`. Start it with `make api`, then try a prediction:
+
+```bash
+curl -X POST http://127.0.0.1:8000/predict \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Congratulations, claim your prize now"}'
+```
+
+The Docker image contains an exported champion model and runs the API as a non-root user. With a champion available in MLflow, build and smoke test the image:
+
+```bash
+make docker-build
+make docker-smoke
+```
+
+The smoke test runs on host port `8081` by default, checks that the exported model is serving, and exercises health, model info, prediction, and metrics endpoints. Set `DOCKER_PORT` to use another host port.
+
+### 11. Continuous Integration
+
+The GitHub Actions workflow runs on pushes to `main` and pull requests. It installs the locked dependencies, runs Ruff and Pytest, creates a synthetic reference model, builds the Docker image, and runs the HTTP smoke test. The synthetic model verifies that the service and image start correctly; it is not promoted to the MLflow registry.
 
 ## Key MLOps Principles
 
 This project emphasizes several important MLOps practices:
 
-- **Reproducibility:** Consistent processing and deterministic dataset splitting.
-- **Data Quality:** Validate data before using it for training.
-- **Testing:** Verify preprocessing behavior through automated tests.
-- **Automation:** Use Makefile to orchestrate pipeline stages.
-- **Consistency:** Reuse the same text-cleaning logic during training and inference.
-- **Maintainability:** Separate each pipeline responsibility into dedicated modules.
+- **Data quality:** Validate input data before preprocessing and training.
+- **Reproducible training:** Use deterministic data splits, locked dependencies, and MLflow to track training runs and model metrics.
+- **Model evaluation:** Apply a quality gate to check performance against configured thresholds and a reference before registry registration.
+- **Controlled model lifecycle:** Register accepted candidates as challengers, promote eligible models to champion, and support rollback to an earlier version.
+- **Consistent inference:** Reuse text cleaning during training and prediction, and expose model identity with API responses.
+- **Reliable delivery:** Run automated tests and linting in CI, then build and smoke test the Docker image.
+- **Maintainability:** Keep ingestion, validation, training, registry, serving, and deployment responsibilities in dedicated components.
 
 ## Author
 
