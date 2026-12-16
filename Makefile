@@ -43,11 +43,10 @@ MLFLOW_URL  = http://$(MLFLOW_HOST):$(MLFLOW_PORT)
 # (sinon un fichier incomplet serait considéré comme à jour au prochain make)
 .DELETE_ON_ERROR:
 
-IMAGE     ?= spam-detection-api:dev
-CONTAINER ?= spam-api-smoke
- 
-.PHONY: register select promote rollback release api openapi bootstrap-reference lint \
-        docker-build docker-run docker-smoke
+IMAGE       ?= spam-detection-api:dev
+CONTAINER   ?= spam-api-smoke
+# Port hote different de celui de `make api` (8000) : evite de tester la mauvaise API
+DOCKER_PORT ?= 8081
 
 .PHONY: all install ingest validate preprocess train retrain mlflow-server server-check test clean gate gate-scenarios \
 	register select promote rollback release api openapi bootstrap-reference lint docker-build docker-run docker-smoke
@@ -150,13 +149,13 @@ docker-build: release/champion/model.joblib
 	docker build --build-arg UV_VERSION=$$(uv --version | cut -d' ' -f2) -t $(IMAGE) .
  
 docker-run:
-	docker run --rm -p 8000:8000 --name $(CONTAINER) $(IMAGE)
+	docker run --rm -p $(DOCKER_PORT):8000 --name $(CONTAINER) $(IMAGE)
  
 # Supprime le conteneur meme en cas d'echec du smoke test
 docker-smoke:
 	-docker rm -f $(CONTAINER) >/dev/null 2>&1
-	docker run -d --name $(CONTAINER) -p 8000:8000 $(IMAGE)
-	$(PYTHON) src/smoke_test.py --url http://127.0.0.1:8000 --wait 60; status=$$?; docker logs $(CONTAINER) | tail -5; docker rm -f $(CONTAINER) >/dev/null; exit $$status
+	docker run -d --name $(CONTAINER) -p $(DOCKER_PORT):8000 $(IMAGE)
+	$(PYTHON) src/smoke_test.py --url http://127.0.0.1:$(DOCKER_PORT) --wait 60 --expect-source export; status=$$?; docker logs $(CONTAINER) | tail -5; docker rm -f $(CONTAINER) >/dev/null; exit $$status
 
 # Supprime les sorties recalculables : données validées/traitées, modèle, rapports.
 # Conserve data/raw (téléchargement long) ainsi que mlflow.db et mlartifacts (historique des runs).

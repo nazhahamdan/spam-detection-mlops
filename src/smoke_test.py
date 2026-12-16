@@ -1,7 +1,9 @@
 """Smoke test HTTP des quatre endpoints (utilise par make docker-smoke et la CI).
 
 Usage :
-    python src/smoke_test.py --url http://127.0.0.1:8000 --wait 60
+    python src/smoke_test.py --url http://127.0.0.1:8000 --wait 60 --expect-source export
+--expect-source verifie QUI repond (registry = API locale, export = image Docker du champion,
+local = modele de reference) : evite de valider par erreur un autre service sur le meme port.
 Code de sortie : 0 si tout est conforme, 1 sinon.
 """
 
@@ -39,6 +41,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--wait", type=int, default=30)
+    parser.add_argument("--expect-source", choices=["registry", "export", "local"])
     args = parser.parse_args()
     base = args.url.rstrip("/")
 
@@ -48,10 +51,18 @@ def main():
 
     failures = []
 
+    status, body, _ = call(f"{base}/model-info")
+    info = json.loads(body) if status == 200 else {}
+    print(f"Cible : alias={info.get('alias')} version={info.get('version')} "
+          f"source={info.get('source')} run_id={info.get('run_id')}")
+
     def check(name, ok):
         print(f"[{'PASS' if ok else 'FAIL'}] {name}")
         if not ok:
             failures.append(name)
+
+    if args.expect_source:
+        check(f"source du modele == {args.expect_source}", info.get("source") == args.expect_source)
 
     for prefix in ("", "/v1"):
         status, body, headers = call(f"{base}{prefix}/health")
